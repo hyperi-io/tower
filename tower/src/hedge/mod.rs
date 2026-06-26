@@ -198,16 +198,12 @@ where
     }
 }
 
-// TODO: Remove when Duration::as_millis() becomes stable.
 const NANOS_PER_MILLI: u32 = 1_000_000;
-const MILLIS_PER_SEC: u64 = 1_000;
 fn millis(duration: Duration) -> u64 {
-    // Round up.
-    let millis = (duration.subsec_nanos() + NANOS_PER_MILLI - 1) / NANOS_PER_MILLI;
-    duration
-        .as_secs()
-        .saturating_mul(MILLIS_PER_SEC)
-        .saturating_add(u64::from(millis))
+    // Round up: `as_millis` truncates, so add one millisecond whenever there is
+    // a sub-millisecond remainder. Preserves the historical rounding semantics.
+    let round_up = (duration.subsec_nanos() % NANOS_PER_MILLI) != 0;
+    (duration.as_millis() + u128::from(round_up)) as u64
 }
 
 impl latency::Record for Histo {
@@ -263,5 +259,33 @@ where
             // points in the histogram.
             locked.read().len() >= self.min_data_points
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::millis;
+    use std::time::Duration;
+
+    #[test]
+    fn millis_rounds_up() {
+        // (input, expected millis). `millis` rounds any sub-millisecond
+        // remainder up, so these must match the historical hand-rolled helper.
+        let cases = [
+            (Duration::from_nanos(0), 0),
+            (Duration::from_nanos(1), 1),
+            (Duration::from_nanos(999_999), 1),
+            (Duration::from_millis(1), 1),
+            (Duration::from_nanos(1_000_001), 2),
+            (Duration::from_micros(1_500), 2),
+            (Duration::from_millis(123), 123),
+            (Duration::from_secs(1), 1_000),
+            (Duration::new(1, 500_000), 1_001),
+            (Duration::new(2, 1), 2_001),
+            (Duration::new(5, 999_999), 5_001),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(millis(input), expected, "millis({input:?})");
+        }
     }
 }
