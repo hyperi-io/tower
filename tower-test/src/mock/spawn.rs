@@ -25,7 +25,7 @@ impl<T> Spawn<T> {
         self.task.is_woken()
     }
 
-    /// Get how many futurs are holding onto the waker.
+    /// Get how many futures are holding onto the waker.
     pub fn waker_ref_count(&self) -> usize {
         self.task.waker_ref_count()
     }

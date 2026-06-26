@@ -137,16 +137,16 @@ impl<T, U> Service<T> for Mock<T, U> {
         if state.rem > 0 {
             assert!(!state.tasks.contains_key(&self.id));
 
-            // Returning `Ready` means the next call to `call` must succeed.
+            // Grant this clone a single `call`. The grant can still be voided
+            // before `call` runs if the `Handle` is dropped (`is_closed`), which
+            // `call` re-checks, so readiness here is necessary but not sufficient.
             self.can_send = true;
 
             Poll::Ready(Ok(()))
         } else {
-            // Bit weird... but whatevz
-            *state
-                .tasks
-                .entry(self.id)
-                .or_insert_with(|| cx.waker().clone()) = cx.waker().clone();
+            // Record the latest waker so this task is notified when capacity is
+            // granted (`allow`) or an error/close is queued.
+            state.tasks.insert(self.id, cx.waker().clone());
 
             Poll::Pending
         }
