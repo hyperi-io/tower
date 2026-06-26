@@ -245,9 +245,16 @@ where
 impl<Request> delay::Policy<Request> for DelayPolicy {
     fn delay(&self, _req: &Request) -> Duration {
         let mut locked = self.histo.lock().unwrap();
-        let millis = locked
-            .read()
-            .value_at_quantile(self.latency_percentile.into());
+        let read = locked.read();
+        // The read histogram can rotate to empty between the `Select` clone
+        // gate and this lookup. `value_at_quantile` returns 0 on an empty
+        // histogram, which would collapse the delay to zero and fire the hedge
+        // immediately, doubling backend load with no latency data to justify
+        // it. With no data, defer the hedge instead of racing the original.
+        if read.is_empty() {
+            return Duration::MAX;
+        }
+        let millis = read.value_at_quantile(self.latency_percentile.into());
         Duration::from_millis(millis)
     }
 }
@@ -263,5 +270,30 @@ where
             // points in the histogram.
             locked.read().len() >= self.min_data_points
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The `Select` clone gate and the `Delay` lookup take the histogram lock
+    // separately, so the read histogram can rotate to empty in between. On an
+    // empty histogram `value_at_quantile` returns 0, which would collapse the
+    // hedge delay to zero and fire the retry immediately - doubling backend
+    // load exactly when there is no latency data to justify it.
+    #[test]
+    fn delay_on_empty_histogram_is_not_zero() {
+        let histo = Arc::new(Mutex::new(RotatingHistogram::new(Duration::from_secs(60))));
+        let policy = DelayPolicy {
+            histo,
+            latency_percentile: 0.9,
+        };
+        let delay = delay::Policy::delay(&policy, &"req");
+        assert!(
+            delay > Duration::from_millis(0),
+            "empty histogram must not produce a zero hedge delay, got {:?}",
+            delay
+        );
     }
 }
