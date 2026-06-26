@@ -137,7 +137,14 @@ impl TpsBudget {
     }
 
     fn sum(&self) -> isize {
-        let current = self.writer.load(Ordering::SeqCst);
+        self.writer
+            .load(Ordering::SeqCst)
+            .saturating_add(self.floor())
+    }
+
+    /// The portion of the balance that does not live in `writer`: the committed
+    /// slots plus the constant reserve. `writer` is measured against this floor.
+    fn floor(&self) -> isize {
         let windowed_sum: isize = self
             .slots
             .iter()
@@ -145,9 +152,7 @@ impl TpsBudget {
             // fold() is used instead of sum() to determine overflow behavior
             .fold(0, isize::saturating_add);
 
-        current
-            .saturating_add(windowed_sum)
-            .saturating_add(self.reserve)
+        windowed_sum.saturating_add(self.reserve)
     }
 
     fn put(&self, amt: isize) {
@@ -160,13 +165,22 @@ impl TpsBudget {
 
         self.expire();
 
-        let sum = self.sum();
-        if sum >= amt {
-            self.writer.fetch_add(-amt, Ordering::SeqCst);
-            true
-        } else {
-            false
-        }
+        // Check and withdraw in one atomic step. Reading `sum()` and then
+        // decrementing `writer` separately let two callers both pass the check
+        // and both withdraw, overdrawing below the floor. The floor (committed
+        // slots + reserve) is snapshotted once - its staleness is the same as
+        // the old `sum()` read - while the writer decrement is made atomic so
+        // only `floor + writer >= amt` withdrawals can ever succeed.
+        let floor = self.floor();
+        self.writer
+            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |writer| {
+                if writer.saturating_add(floor) >= amt {
+                    Some(writer - amt)
+                } else {
+                    None
+                }
+            })
+            .is_ok()
     }
 }
 
@@ -256,5 +270,46 @@ mod tests {
         assert!(bgt.withdraw());
 
         assert!(!bgt.withdraw());
+    }
+
+    // Concurrent withdrawals must never admit more retries than the budget
+    // holds. With a non-atomic check-then-decrement, two callers can both read
+    // a balance >= amt and both withdraw, overdrawing below the floor.
+    #[test]
+    fn tps_concurrent_withdraw_does_not_overdraw() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+
+        // reserve = min_per_sec * ttl_secs * withdraw_amount = 5 * 1 * 1 = 5.
+        // No deposits, so exactly 5 withdrawals are permitted, ever.
+        let budget = 5;
+        let bgt = Arc::new(TpsBudget::new(Duration::from_secs(1), 5, 1.0));
+        let granted = Arc::new(AtomicUsize::new(0));
+
+        let threads = 16;
+        let per_thread = 100;
+        let mut handles = Vec::with_capacity(threads);
+        for _ in 0..threads {
+            let bgt = bgt.clone();
+            let granted = granted.clone();
+            handles.push(std::thread::spawn(move || {
+                for _ in 0..per_thread {
+                    if bgt.withdraw() {
+                        granted.fetch_add(1, Ordering::SeqCst);
+                    }
+                }
+            }));
+        }
+        for h in handles {
+            h.join().unwrap();
+        }
+
+        let granted = granted.load(Ordering::SeqCst);
+        assert!(
+            granted <= budget,
+            "granted {} retries but budget was only {}",
+            granted,
+            budget
+        );
     }
 }
