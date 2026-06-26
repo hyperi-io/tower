@@ -7,9 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 # Unreleased
 
+### Added
+
+- **util**: Add `ServiceExt::retry` ([#850])
+
 ### Changed
 
 - **builder**: Remove Future Sync bound from ServiceBuilder::boxed_clone_sync() ([#851])
+
+### Fixed
+
+- **balance**: Clear the cached p2c ready index after a discovery removal ([#874])
+
+[#850]: https://github.com/tower-rs/tower/pull/850
+[#851]: https://github.com/tower-rs/tower/pull/851
+[#874]: https://github.com/tower-rs/tower/pull/874
 
 # 0.5.3
 
