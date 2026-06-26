@@ -38,6 +38,12 @@ pub trait Rng {
 
     /// Randomly pick a value within the range.
     ///
+    /// Implemented with a modulo reduction, so the result carries a slight bias
+    /// towards the low end of the range unless the range width divides `2^64`
+    /// evenly. The bias is negligible for the small ranges this is used for
+    /// (e.g. power-of-two-choices sampling); it is not suitable where a uniform
+    /// distribution over a large range is required.
+    ///
     /// # Panic
     ///
     /// - If `range.start >= range.end` this will panic in debug mode.
