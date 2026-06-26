@@ -155,8 +155,8 @@ impl<R: Rng> ExponentialBackoff<R> {
         } else {
             let jitter_factor = self.rng.next_f64();
             debug_assert!(
-                jitter_factor > 0.0,
-                "rng returns values between 0.0 and 1.0"
+                (0.0..1.0).contains(&jitter_factor),
+                "rng returns values in [0.0, 1.0)"
             );
             let rand_jitter = jitter_factor * self.jitter;
             let secs = (base.as_secs() as f64) * rand_jitter;
@@ -259,6 +259,34 @@ mod tests {
                 TestResult::from_bool(j > time::Duration::default())
             }
         }
+    }
+
+    /// An `Rng` whose `next_f64` returns `0.0`, which is a legal value for the
+    /// `[0, 1)` contract. `jitter()` must accept it without panicking.
+    #[derive(Clone)]
+    struct ZeroRng;
+
+    impl Rng for ZeroRng {
+        fn next_u64(&mut self) -> u64 {
+            0
+        }
+
+        fn next_f64(&mut self) -> f64 {
+            0.0
+        }
+    }
+
+    #[test]
+    fn jitter_accepts_zero_factor() {
+        let min = time::Duration::from_millis(1);
+        let max = time::Duration::from_millis(100);
+        let mut maker = ExponentialBackoffMaker::new(min, max, 0.99, ZeroRng)
+            .expect("valid backoff config");
+        let mut backoff = maker.make_backoff();
+
+        // A conforming rng may return 0.0; the jitter must be zero, not a panic.
+        let j = backoff.jitter(min);
+        assert_eq!(j, time::Duration::default());
     }
 
     #[test]
