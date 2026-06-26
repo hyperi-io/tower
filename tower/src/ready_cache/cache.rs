@@ -291,8 +291,7 @@ where
                         // recreated after the service is used.
                         self.ready.insert(key, (svc, (cancel_tx, cancel_rx)));
                     } else {
-                        assert!(
-                            cancel_tx.is_some(),
+                        unreachable!(
                             "services that become ready must have a pending cancelation"
                         );
                     }
@@ -475,7 +474,7 @@ where
                 Ok((key, this.ready.take().expect("polled after ready"), cancel)).into()
             }
             Poll::Ready(Err(e)) => {
-                let key = this.key.take().expect("polled after compete");
+                let key = this.key.take().expect("polled after complete");
                 Err(PendingError::Inner(key, e)).into()
             }
         }
