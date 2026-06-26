@@ -24,7 +24,7 @@ jobs:
           RUSTDOCFLAGS: --cfg docsrs
       - name: Deploy documentation
         if: success()
-        uses: crazy-max/ghaction-github-pages@v1
+        uses: crazy-max/ghaction-github-pages@v5
         with:
           target_branch: gh-pages
           build_dir: target/doc
