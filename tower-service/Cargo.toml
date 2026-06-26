@@ -18,6 +18,7 @@ Trait representing an asynchronous, request / response based, client or server.
 """
 categories = ["asynchronous", "network-programming"]
 edition = "2018"
+rust-version = "1.64.0"
 
 [dependencies]
 

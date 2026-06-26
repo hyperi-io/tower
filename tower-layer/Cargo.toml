@@ -18,6 +18,7 @@ Decorates a `Service` to allow easy composition between `Service`s.
 """
 categories = ["asynchronous", "network-programming"]
 edition = "2018"
+rust-version = "1.64.0"
 
 [dependencies]
 

@@ -18,6 +18,7 @@ Utilities for writing client and server `Service` tests.
 """
 categories = ["asynchronous", "network-programming"]
 edition = "2018"
+rust-version = "1.64.0"
 
 [dependencies]
 tokio = { workspace = true, features = ["sync"] }
