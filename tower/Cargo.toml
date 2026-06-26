@@ -38,8 +38,7 @@ full = [
   "timeout",
   "util",
 ]
-# FIXME: Use weak dependency once available (https://github.com/rust-lang/cargo/issues/8832)
-log = ["tracing/log"]
+log = ["tracing?/log"]
 balance = ["discover", "load", "ready-cache", "make", "slab", "util"]
 buffer = ["tokio/sync", "tokio/rt", "tokio-util", "tracing", "pin-project-lite"]
 discover = ["futures-core", "pin-project-lite"]
