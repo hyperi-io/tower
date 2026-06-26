@@ -95,19 +95,26 @@
 //! * [`tonic`]: A [gRPC-over-HTTP/2][grpc] implementation built on top of
 //!   [`hyper`]. See [here][tonic-examples] for examples of using [`tonic`] with
 //!   Tower.
-//! * [`warp`]: A lightweight, composable web framework. See
-//!   [here][warp-service] for details on using [`warp`] with Tower.
+//! * [`axum`]: Ergonomic and modular web framework built with Tokio, Tower, and Hyper.
 //! * [`tower-lsp`]: implementations of the [Language
 //!   Server Protocol][lsp] based on Tower.
+//! * [`kube`]: Kubernetes client and futures controller runtime. [`kube::Client`]
+//!   makes use of the Tower ecosystem: [`tower`], [`tower-http`], and
+//!   [`tower-test`]. See [here][kube-example-minimal] and
+//!   [here][kube-example-trace] for examples of using [`kube`] with Tower.
 //!
 //! [`hyper`]: https://crates.io/crates/hyper
 //! [`tonic`]: https://crates.io/crates/tonic
 //! [tonic-examples]: https://github.com/hyperium/tonic/tree/master/examples/src/tower
 //! [grpc]: https://grpc.io
-//! [`warp`]: https://crates.io/crates/warp
-//! [warp-service]: https://docs.rs/warp/0.2.5/warp/fn.service.html
+//! [`axum`]: https://crates.io/crates/axum
 //! [`tower-lsp`]: https://crates.io/crates/tower-lsp
 //! [lsp]: https://microsoft.github.io/language-server-protocol/
+//! [`kube`]: https://crates.io/crates/kube
+//! [`kube::Client`]: https://docs.rs/kube/latest/kube/struct.Client.html
+//! [kube-example-minimal]: https://github.com/clux/kube-rs/blob/master/examples/custom_client.rs
+//! [kube-example-trace]: https://github.com/clux/kube-rs/blob/master/examples/custom_client_trace.rs
+//! [`tower-http`]: https://crates.io/crates/tower-http
 //!
 //! If you're the maintainer of a crate that supports Tower, we'd love to add
 //! your crate to this list! Please [open a PR] adding a brief description of
@@ -126,14 +133,14 @@
 //! `Cargo.toml`:
 //!
 //! ```toml
-//! tower = { version = "0.4", features = ["full"] }
+//! tower = { version = "0.5", features = ["full"] }
 //! ```
 //!
 //! Alternatively, you can only enable some features. For example, to enable
 //! only the [`retry`] and [`timeout`] middleware, write:
 //!
 //! ```toml
-//! tower = { version = "0.4", features = ["retry", "timeout"] }
+//! tower = { version = "0.5", features = ["retry", "timeout"] }
 //! ```
 //!
 //! See [here](#modules) for a complete list of all middleware provided by
