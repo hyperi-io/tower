@@ -7,6 +7,13 @@ members = [
   "tower-test",
 ]
 
+# `examples` is a standalone package (its sources are meant to be copied into
+# new projects), not a workspace member. Exclude it so cargo does not treat it
+# as one.
+exclude = [
+  "examples",
+]
+
 [workspace.dependencies]
 futures = { version = "0.3.22", default-features = false }
 futures-core = "0.3.22"
