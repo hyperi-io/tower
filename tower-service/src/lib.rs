@@ -340,8 +340,10 @@ pub trait Service<Request> {
     /// and the caller should discard the service instance.
     ///
     /// Once `poll_ready` returns `Poll::Ready(Ok(()))`, a request may be dispatched to the
-    /// service using `call`. Until a request is dispatched, repeated calls to
-    /// `poll_ready` must return either `Poll::Ready(Ok(()))` or `Poll::Ready(Err(_))`.
+    /// service using `call`. Until a request is dispatched, repeated calls to `poll_ready`
+    /// should generally continue to return `Poll::Ready(Ok(()))`. However, a service may
+    /// return `Poll::Pending` again if a previously reserved resource was lost (for example,
+    /// another caller consumed a shared slot), or `Poll::Ready(Err(_))` if it has failed.
     ///
     /// Note that `poll_ready` may reserve shared resources that are consumed in a subsequent
     /// invocation of `call`. Thus, it is critical for implementations to not assume that `call`
