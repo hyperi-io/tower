@@ -33,6 +33,21 @@ use tracing::trace;
 /// RTT of 1 second is used to prevent the endpoint from being overloaded before a
 /// meaningful baseline can be established..
 ///
+/// ## Performance
+///
+/// The RTT estimate is guarded by a [`std::sync::Mutex`]. Both [`Load::load`] (called
+/// on the balancer's selection hot path) and the per-request completion handler take
+/// this lock. The critical section is tiny - a decay calculation over two `f64`s - so
+/// contention is usually low, but on a hot P2C balancer the lock is acquired twice per
+/// dispatch.
+///
+/// A lock-free version is not as simple as it looks: the estimate is a coupled
+/// `(rtt_ns, update_at)` pair and the decay math reads and writes both together, so a
+/// correct split would need either a wider-than-`AtomicU64` atomic (unstable) or a
+/// double-width CAS, neither of which is available without a new dependency. Two
+/// independent atomics would admit torn reads that corrupt the decay. The lock stays
+/// until one of those lands. See the upstream tracking issue for the analysis.
+///
 /// ## Note
 ///
 /// This is derived from [Finagle][finagle], which is distributed under the Apache V2
@@ -154,6 +169,9 @@ impl<S, C> Load for PeakEwma<S, C> {
 
 impl<S, C> PeakEwma<S, C> {
     fn update_estimate(&self) -> f64 {
+        // Hot-path lock: see the `Performance` section on `PeakEwma`. The estimate
+        // is a coupled (rtt_ns, update_at) pair, so it cannot be split into
+        // independent atomics without torn reads corrupting the decay.
         let mut rtt = self.rtt_estimate.lock().expect("peak ewma prior_estimate");
         rtt.decay(self.decay_ns)
     }
